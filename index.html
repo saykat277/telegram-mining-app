@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud Mining & Investment Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131a2a;
+      --card-2: #192237;
+      --accent: #3b82f6;
+      --accent-2: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px; padding-bottom: 85px; }
+    .container { max-width: 520px; margin: 0 auto; }
+    .header {
+      background: linear-gradient(135deg, #172554, #1e1b4b);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .badge {
+      font-size: 11px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3);
+    }
+    .balance-box { margin-top: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .balance-label { font-size: 12px; color: var(--muted); }
+    .balance-val { font-size: 28px; font-weight: 800; color: #fff; margin-top: 2px; }
+    .sub-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .mini-box {
+      background: rgba(11,15,25,0.55); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px;
+    }
+    .mini-box span { display: block; font-size: 11px; color: var(--muted); }
+    .mini-box strong { font-size: 14px; margin-top: 3px; display: block; }
+
+    .tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      background: var(--card); padding: 6px; border-radius: 14px;
+      border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .tab-btn {
+      background: transparent; color: var(--muted); border: none; padding: 9px 6px;
+      border-radius: 10px; font-weight: 600; font-size: 12px; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 15px; margin-bottom: 12px;
+    }
+    .card h3 { font-size: 15px; margin-bottom: 10px; }
+    .mining-live {
+      background: var(--card-2); border: 1px solid rgba(59,130,246,0.25);
+      border-radius: 14px; padding: 14px; text-align: center; margin-bottom: 12px;
+    }
+    .live-amount { font-size: 26px; font-weight: 800; color: #38bdf8; margin: 6px 0; }
+    .btn {
+      width: 100%; border: none; border-radius: 12px; padding: 12px 14px;
+      font-weight: 700; font-size: 14px; cursor: pointer; transition: 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: var(--accent-2); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+
+    .plan-item {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .plan-item.selected { border-color: var(--accent); background: rgba(59,130,246,0.12); }
+    .plan-name { font-weight: 700; font-size: 14px; }
+    .plan-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .roi-pill {
+      background: rgba(16,185,129,0.15); color: #34d399;
+      padding: 5px 10px; border-radius: 999px; font-weight: 700; font-size: 12px;
+      white-space: nowrap;
+    }
+
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; }
+    input, select {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 11px; padding: 11px 12px; font-size: 14px;
+    }
+    .wallet-box {
+      background: var(--bg); border: 1px dashed rgba(255,255,255,0.2);
+      border-radius: 11px; padding: 10px; font-size: 12px; word-break: break-all;
+      color: #93c5fd; margin-top: 6px;
+    }
+    .tx-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+    }
+    .tx-row:last-child { border-bottom: none; }
+    .st-Pending { color: var(--warning); font-weight: 700; }
+    .st-Approved { color: var(--accent-2); font-weight: 700; }
+    .st-Rejected { color: var(--danger); font-weight: 700; }
+    .toast {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #fff; border: 1px solid rgba(255,255,255,0.15);
+      padding: 10px 16px; border-radius: 12px; font-size: 13px; z-index: 999;
+      max-width: 90%; text-align: center; display: none;
+    }
+    .hidden { display: none; }
+    .browser-bar {
+      background: #111827; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; margin-bottom: 12px; font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="browserTestBox" class="browser-bar hidden">
+      <div style="color:#fbbf24;font-weight:700;margin-bottom:6px;">Browser Mode (Test Telegram ID)</div>
+      <div style="display:flex;gap:8px;">
+        <input id="testTgId" type="text" placeholder="e.g. 1001" value="1001" style="padding:7px 10px;font-size:12px;" />
+        <button class="btn btn-primary" style="width:auto;padding:7px 14px;font-size:12px;" onclick="loadApp()">Load</button>
+      </div>
+    </div>
+
+    <div class="header">
+      <div class="header-top">
+        <div>
+          <div style="font-size:12px;color:#93c5fd;">Cloud Mining & Yield</div>
+          <div id="userDisplay" style="font-size:17px;font-weight:800;">Loading...</div>
+        </div>
+        <span class="badge" id="planBadge">No Active Plan</span>
+      </div>
+      <div class="balance-box">
+        <div>
+          <div class="balance-label">Available Balance</div>
+          <div class="balance-val">$<span id="balanceVal">0.00</span></div>
+        </div>
+        <div style="text-align:right;font-size:12px;color:#cbd5e1;">
+          <div>ID: <span id="tgIdText">-</span></div>
+        </div>
+      </div>
+      <div class="sub-stats">
+        <div class="mini-box">
+          <span>Total Deposited</span>
+          <strong id="totalDepVal">$0.00</strong>
+        </div>
+        <div class="mini-box">
+          <span>Total Withdrawn</span>
+          <strong id="totalWithVal">$0.00</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('mining', this)">Mining</button>
+      <button class="tab-btn" onclick="switchTab('plans', this)">Plans</button>
+      <button class="tab-btn" onclick="switchTab('wallet', this)">Wallet</button>
+      <button class="tab-btn" onclick="switchTab('history', this)">History</button>
+    </div>
+
+    <!-- TAB 1: MINING -->
+    <div id="tab-mining">
+      <div class="card">
+        <h3>Live Mining Tracker</h3>
+        <div class="mining-live">
+          <div style="font-size:12px;color:var(--muted);">Unclaimed Mining Profit</div>
+          <div class="live-amount">$<span id="liveMiningVal">0.000000</span></div>
+          <div id="activePlanInfo" style="font-size:12px;color:#cbd5e1;">Start a plan ($50 - $5,000) to begin mining</div>
+        </div>
+        <button class="btn btn-success" onclick="claimMining()">Claim Profit to Balance</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: PLANS -->
+    <div id="tab-plans" class="hidden">
+      <div class="card">
+        <h3>5 Investment Tiers (30-Day Cycle)</h3>
+        <div id="plansList"></div>
+        <label>Investment Amount ($50 - $5,000)</label>
+        <input type="number" id="investAmount" placeholder="Enter amount e.g. 100" min="50" max="5000" step="any" />
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="startMiningPlan()">Activate Mining Plan</button>
+      </div>
+    </div>
+
+    <!-- TAB 3: WALLET (DEPOSIT & WITHDRAW) -->
+    <div id="tab-wallet" class="hidden">
+      <div class="card">
+        <h3>Manual Deposit ($50 - $5,000)</h3>
+        <div style="font-size:12px;color:var(--muted);">Send funds to official wallet & submit TxHash:</div>
+        <div class="wallet-box" id="depositWalletText">Loading wallet...</div>
+
+        <label>Network</label>
+        <select id="depNetwork">
+          <option value="USDT (TRC20)">USDT (TRC20)</option>
+          <option value="USDT (BEP20)">USDT (BEP20)</option>
+          <option value="BTC">BTC</option>
+        </select>
+
+        <label>Deposit Amount ($50 - $5,000)</label>
+        <input type="number" id="depAmount" placeholder="50 to 5000" min="50" max="5000" step="any" />
+
+        <label>Transaction Hash / TxID</label>
+        <input type="text" id="depTxHash" placeholder="Paste payment TxHash" />
+
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="submitDeposit()">Submit Deposit Request</button>
+      </div>
+
+      <div class="card">
+        <h3>Withdraw Funds (Min $10)</h3>
+        <label>Network</label>
+        <select id="withNetwork">
+          <option value="USDT (TRC20)">USDT (TRC20)</option>
+          <option value="USDT (BEP20)">USDT (BEP20)</option>
+        </select>
+
+        <label>Your Receiving Wallet Address</label>
+        <input type="text" id="withWallet" placeholder="Enter your wallet address" />
+
+        <label>Withdraw Amount (Minimum $10)</label>
+        <input type="number" id="withAmount" placeholder="Minimum 10" min="10" step="any" />
+
+        <button class="btn btn-success" style="margin-top:12px;" onclick="submitWithdraw()">Request Withdrawal</button>
+      </div>
+    </div>
+
+    <!-- TAB 4: HISTORY -->
+    <div id="tab-history" class="hidden">
+      <div class="card">
+        <h3>Deposit History</h3>
+        <div id="depositHistory">Loading...</div>
+      </div>
+      <div class="card">
+        <h3>Withdrawal History</h3>
+        <div id="withdrawHistory">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API_BASE = 'https://telegram-mining-app-4mdm.onrender.com';
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    let currentTgId = '';
+    let currentUsername = '';
+    let userData = null;
+    let plansData = [];
+    let selectedPlanId = 'starter';
+    let basePendingMining = 0;
+    let lastSyncedAt = Date.now();
+    let perSecondRate = 0;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    function switchTab(tabName, btnEl) {
+      ['mining', 'plans', 'wallet', 'history'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      if (tabName === 'history') loadHistory();
+    }
+
+    function resolveTelegramIdentity() {
+      const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+      if (tgUser && tgUser.id) {
+        currentTgId = String(tgUser.id);
+        currentUsername = tgUser.username || tgUser.first_name || ('User_' + tgUser.id);
+        document.getElementById('browserTestBox').classList.add('hidden');
+      } else {
+        document.getElementById('browserTestBox').classList.remove('hidden');
+        const manualId = document.getElementById('testTgId').value.trim() || '1001';
+        currentTgId = manualId;
+        currentUsername = 'Tester_' + manualId;
+      }
+      document.getElementById('tgIdText').textContent = currentTgId;
+    }
+
+    async function loadApp() {
+      resolveTelegramIdentity();
+      try {
+        const res = await fetch(`${API_BASE}/api/user/init`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ telegramId: currentTgId, username: currentUsername })
+        });
+        const data = await res.json();
+        if (!res.ok) return showToast(data.error || 'Failed to load user');
+
+        userData = data.user;
+        plansData = data.plans || [];
+        basePendingMining = Number(data.pendingMining || 0);
+        lastSyncedAt = Date.now();
+
+        if (userData.activePlan && userData.activePlan.planId && userData.activePlan.investedAmount > 0) {
+          const monthlyProfit = userData.activePlan.investedAmount * userData.activePlan.monthlyRate;
+          perSecondRate = monthlyProfit / (30 * 24 * 3600);
+        } else {
+          perSecondRate = 0;
+        }
+
+        document.getElementById('userDisplay').textContent = userData.username || 'Investor';
+        document.getElementById('balanceVal').textContent = Number(userData.balance
