@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel - Cloud Mining</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card: #111827;
+      --card2: #1f2937;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --border: rgba(255,255,255,0.09);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .login-box {
+      max-width: 380px; margin: 70px auto; background: var(--card);
+      border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+    }
+    h1, h2, h3 { margin-bottom: 10px; }
+    p.desc { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+    input, button {
+      border-radius: 10px; padding: 10px 12px; font-size: 13px;
+    }
+    input {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); margin-bottom: 10px;
+    }
+    button { border: none; font-weight: 700; cursor: pointer; }
+    .btn-blue { background: var(--accent); color: #fff; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 16px;
+    }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px;
+    }
+    .stat-card span { font-size: 12px; color: var(--muted); display: block; }
+    .stat-card strong { font-size: 20px; margin-top: 4px; display: block; }
+
+    .section {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; margin-bottom: 16px; overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-size: 12px; }
+    .st-Pending { color: var(--amber); font-weight: 700; }
+    .st-Approved { color: var(--green); font-weight: 700; }
+    .st-Rejected { color: var(--red); font-weight: 700; }
+    .hidden { display: none; }
+    .inline-flex { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div id="loginScreen" class="login-box">
+    <h2>Admin Login</h2>
+    <p class="desc">Enter your ADMIN_SECRET set in Render environment variables.</p>
+    <input type="password" id="secretInput" placeholder="Enter ADMIN_SECRET" />
+    <button class="btn-blue" style="width:100%;" onclick="loginAdmin()">Unlock Dashboard</button>
+  </div>
+
+  <div id="dashboard" class="wrap hidden">
+    <div class="topbar">
+      <div>
+        <h1>Admin Control Panel</h1>
+        <div style="font-size:12px;color:var(--muted);">Server: https://telegram-mining-app-4mdm.onrender.com</div>
+      </div>
+      <div class="inline-flex">
+        <button class="btn-blue btn-sm" onclick="loadOverview()">Refresh Data</button>
+        <button class="btn-red btn-sm" onclick="logoutAdmin()">Logout</button>
+      </div>
+    </div>
+
+    <div class="stats" id="statsGrid"></div>
+
+    <div class="section">
+      <h3>Deposit Wallet & Platform Controls</h3>
+      <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px;">Official Deposit Wallet Address</label>
+      <input type="text" id="settingWallet" placeholder="T..." />
+      <div class="inline-flex">
+        <label style="font-size:13px;"><input type="checkbox" id="settingDepEnabled" style="width:auto;" /> Deposits Enabled</label>
+        <label style="font-size:13px;"><input type="checkbox" id="settingWithEnabled" style="width:auto;" /> Withdrawals Enabled</label>
+        <button class="btn-green btn-sm" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Deposit Requests</h3>
+      <table>
+        <thead>
+          <tr><th>User ID</th><th>Amount</th><th>Network</th><th>TxHash</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody id="depositsTable"></tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h3>Withdrawal Requests</h3>
+      <table>
+        <thead>
+          <tr><th>User ID</th><th>Amount</th><th>Network</th><th>Wallet</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody id="withdrawsTable"></tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h3>Users & Balance Control</h3>
+      <table>
+        <thead>
+          <tr><th>TG ID</th><th>Username</th><th>Balance</th><th>Active Plan</th><th>Status</th><th>Adjust Balance / Ban</th></tr>
+        </thead>
+        <tbody id="usersTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'https://telegram-mining-app-4mdm.onrender.com';
+    let adminSecret = sessionStorage.getItem('ADMIN_SECRET') || '';
+
+    function headers() {
+      return {
+        'Content-Type': 'application/json',
+        'x-admin-secret': adminSecret
+      };
+    }
+
+    async function loginAdmin() {
+      const val = document.getElementById('secretInput').value.trim();
+      if (!val) return alert('Enter secret');
+      adminSecret = val;
+      const ok = await loadOverview(true);
+      if (ok) {
+        sessionStorage.setItem('ADMIN_SECRET', adminSecret);
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('dashboard').classList.remove('hidden');
+      } else {
+        adminSecret = '';
+        alert('Invalid ADMIN_SECRET');
+      }
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem('ADMIN_SECRET');
+      location.reload();
+    }
+
+    async function loadOverview(silentFail = false) {
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/overview`, { headers: headers() });
+        if (!res.ok) {
+          if (!silentFail) alert('Failed to fetch overview');
+          return false;
+        }
+        const data = await res.json();
+        renderStats(data.stats);
+        renderSettings(data.settings);
+        renderDeposits(data.deposits || []);
+        renderWithdraws(data.withdraws || []);
+        renderUsers(data.users || []);
+        return true;
+      } catch (err) {
+        if (!silentFail) alert(err.message);
+        return false;
+      }
+    }
+
+    function renderStats(s) {
+      document.getElementById('statsGrid').innerHTML = `
+        <div class="stat-card"><span>Total Users</span><strong>${s.totalUsers}</strong></div>
+        <div class="stat-card"><span>Active Miners</span><strong>${s.activeMinersCount}</strong></div>
+        <div class="stat-card"><span>Approved Deposits</span><strong>$${Number(s.totalApprovedDeposits).toFixed(2)}</strong></div>
+        <div class="stat-card"><span>Pending Withdraws</span><strong>$${Number(s.pendingWithdrawAmount).toFixed(2)}</strong></div>
+        <div class="stat-card"><span>Approved Withdraws</span><strong>$${Number(s.totalApprovedWithdraws).toFixed(2)}</strong></div>
+      `;
+    }
+
+    function renderSettings(st) {
+      if (!st) return;
+      document.getElementById('settingWallet').value = st.depositWallet || '';
+      document.getElementById('settingDepEnabled').checked = !!st.depositsEnabled;
+      document.getElementById('settingWithEnabled').checked = !!st.withdrawalsEnabled;
+    }
+
+    async function saveSettings() {
+      const payload = {
+        depositWallet: document.getElementById('settingWallet').value.trim(),
+        depositsEnabled: document.getElementById('settingDepEnabled').checked,
+        withdrawalsEnabled: document.getElementById('settingWithEnabled').checked
+      };
+      const res = await fetch(`${API_BASE}/api/admin/settings`, {
+        method: 'POST', headers: headers(), body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      alert(data.message || data.error);
+      loadOverview();
+    }
+
+    function renderDeposits(list) {
+      document.getElementById('depositsTable').innerHTML = list.map(d => `
+        <tr>
+          <td>${d.telegramId}</td>
+          <td>$${Number(d.amount).toFixed(2)}</td>
+          <td>${d.network}</td>
+          <td style="max-width:140px;word-break:break-all;">${d.txHash}</td>
+          <td class="st-${d.status}">${d.status}</td>
+          <td>
+            ${d.status === 'Pending' ? `
+              <div class="inline-flex">
+                <button class="btn-green btn-sm" onclick="actDeposit('${d._id}','approve')">Approve</button>
+                <button class="btn-red btn-sm" onclick="actDeposit('${d._id}','reject')">Reject</button>
+              </div>
+            ` : '-'}
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="6">No deposits</td></tr>';
+    }
+
+    async function actDeposit(depositId, action) {
+      const res = await fetch(`${API_BASE}/api/admin/deposit/action`, {
+        method: 'POST', headers: headers(), body: JSON.stringify({ depositId, action })
+      });
+      const data = await res.json();
+      alert(data.message || data.error);
+      loadOverview();
+    }
+
+    function renderWithdraws(list) {
+      document.getElementById('withdrawsTable').innerHTML = list.map(w => `
+        <tr>
+          <td>${w.telegramId}</td>
+          <td>$${Number(w.amount).toFixed(2)}</td>
+          <td>${w.network}</td>
+          <td style="max-width:150px;word-break:break-all;">${w.walletAddress}</td>
+          <td class="st-${w.status}">${w.status}</td>
+          <td>
+            ${w.status === 'Pending' ? `
+              <div class="inline-flex">
+                <button class="btn-green btn-sm" onclick="actWithdraw('${w._id}','approve')">Approve</button>
+                <button class="btn-red btn-sm" onclick="actWithdraw('${w._id}','reject')">Reject & Refund</button>
+              </div>
+            ` : '-'}
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="6">No withdrawals</td></tr>';
+    }
+
+    async function actWithdraw(withdrawId, action) {
+      const res = await fetch(`${API_BASE}/api/admin/withdraw/action`, {
+        method: 'POST', headers: headers(), body: JSON.stringify({ withdrawId, action })
+      });
+      const data = await res.json();
+      alert(data.message || data.error);
+      loadOverview();
+    }
+
+    function renderUsers(list) {
+      document.getElementById('usersTable').innerHTML = list.map(u => `
+        <tr>
+          <td>${u.telegramId}</td>
+          <td>${u.username}</td>
+          <td>$${Number(u.balance).toFixed(2)}</td>
+          <td>${u.activePlan && u.activePlan.planName ? `${u.activePlan.planName} ($${u.activePlan.investedAmount})` : 'None'}</td>
+          <td>${u.isBanned ? '<span class="st-Rejected">Banned</span>' : '<span class="st-Approved">Active</span>'}</td>
+          <td>
+            <div class="inline-flex">
+              <input type="number" id="delta_${u.telegramId}" placeholder="+50 or -10" style="width:95px;margin:0;padding:6px 8px;" />
+              <button class="btn-blue btn-sm" onclick="updateUser('${u.telegramId}', null)">Apply $</button>
+              <button class="btn-red btn-sm" onclick="updateUser('${u.telegramId}', ${!u.isBanned})">${u.isBanned ? 'Unban' : 'Ban'}</button>
+            </div>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="6">No users</td></tr>';
+    }
+
+    async function updateUser(telegramId, banState) {
+      const rawDelta = document.getElementById(`delta_${telegramId}`).value;
+      const payload = { telegramId };
+      if (rawDelta !== '') payload.balanceDelta = Number(rawDelta);
+      if (typeof banState === 'boolean') payload.isBanned = banState;
+
+      const res = await fetch(`${API_BASE}/api/admin/user/update`, {
+        method: 'POST', headers: headers(), body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      alert(data.message || data.error);
+      loadOverview();
+    }
+
+    if (adminSecret) {
+      loadOverview(true).then(ok => {
+        if (ok) {
+          document.getElementById('loginScreen').classList.add('hidden');
+          document.getElementById('dashboard').classList.remove('hidden');
+        }
+      });
+    }
+  </script>
+</body>
+</html>
